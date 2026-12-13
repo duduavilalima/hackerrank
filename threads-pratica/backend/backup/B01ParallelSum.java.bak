@@ -1,0 +1,81 @@
+package com.example.threadspratica.basico;
+
+/**
+ * B01 — Soma paralela (Thread e join).
+ *
+ * <p>Some os elementos de {@code values} dividindo o array em {@code threads} fatias. Cada fatia
+ * é somada por uma {@link Thread} criada por você; a thread chamadora espera todas com
+ * {@link Thread#join()} e combina os resultados parciais.
+ *
+ * <ul>
+ *   <li>Array vazio retorna 0.</li>
+ *   <li>{@code threads} maior que o tamanho do array é permitido.</li>
+ *   <li>{@code threads <= 0} ou {@code values == null}: {@link IllegalArgumentException}.</li>
+ *   <li>O resultado é {@code long}: a soma não pode estourar {@code int}.</li>
+ *   <li>10⁷ elementos em menos de 2 s.</li>
+ * </ul>
+ *
+ * @see <a href="../../../../../../../../ENUNCIADO.md#b01--soma-paralela-thread-e-join">Enunciado B01</a>
+ */
+public final class B01ParallelSum {
+
+    private B01ParallelSum() {
+    }
+
+    public static long parallelSum(int[] values, int threads) {
+        if (values == null) throw new IllegalArgumentException("values não pode ser null");
+        if (threads < 1) throw new IllegalArgumentException("threads deve ser >= 1");
+        if (values.length == 0) return 0;
+
+        int n = values.length;
+        int qtdThreads = Math.min(threads, n);
+        SomaParcial[] arThreads = new SomaParcial[qtdThreads];
+
+        for (int fatia = 0; fatia < qtdThreads; fatia++) {
+            // divisão equilibrada: os tamanhos das fatias diferem em no máximo 1
+            int inicio = (int) ((long) fatia * n / qtdThreads);
+            int fim = (int) ((long) (fatia + 1) * n / qtdThreads);
+            arThreads[fatia] = new SomaParcial(values, inicio, fim);
+            arThreads[fatia].start();
+        }
+
+        long total = 0;
+        for (SomaParcial t : arThreads) {
+            try {
+                t.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Soma paralela interrompida", e);
+            }
+            // join() garante happens-before: o total gravado pela thread é visível aqui
+            total += t.getTotal();
+        }
+        return total;
+    }
+
+    private static final class SomaParcial extends Thread {
+        private final int[] values;
+        private final int inicio;
+        private final int fim;
+        private long total;
+
+        SomaParcial(int[] values, int inicio, int fim) {
+            this.values = values;
+            this.inicio = inicio;
+            this.fim = fim;
+        }
+
+        @Override
+        public void run() {
+            long soma = 0;
+            for (int i = inicio; i < fim; i++) {
+                soma += values[i];
+            }
+            total = soma;
+        }
+
+        long getTotal() {
+            return total;
+        }
+    }
+}
