@@ -1,0 +1,161 @@
+package com.example.threadspratica.basico;
+
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * B01 — Soma paralela (Thread e join).
+ *
+ * <p>Some os elementos de {@code values} dividindo o array em {@code threads} fatias. Cada fatia
+ * é somada por uma {@link Thread} criada por você; a thread chamadora espera todas com
+ * {@link Thread#join()} e combina os resultados parciais.
+ *
+ * <ul>
+ *   <li>Array vazio retorna 0.</li>
+ *   <li>{@code threads} maior que o tamanho do array é permitido.</li>
+ *   <li>{@code threads <= 0} ou {@code values == null}: {@link IllegalArgumentException}.</li>
+ *   <li>O resultado é {@code long}: a soma não pode estourar {@code int}.</li>
+ *   <li>10⁷ elementos em menos de 2 s.</li>
+ * </ul>
+ *
+ * <p>Esta classe é utilitária e thread-safe: não guarda estado entre chamadas.
+ *
+ * @see <a href="../../../../../../../../ENUNCIADO.md#b01--soma-paralela-thread-e-join">Enunciado B01</a>
+ */
+public final class B01ParallelSum {
+
+    /**
+     * De quantos em quantos elementos cada thread verifica se deve abortar. Grande o bastante
+     * para o custo da verificação ser desprezível, pequeno o bastante para parar em microssegundos.
+     */
+    static final int CANCEL_CHECK_INTERVAL = 1 << 16;
+
+    private static final String THREAD_NAME_PREFIX = "parallel-sum-";
+
+    private B01ParallelSum() {
+        throw new AssertionError("classe utilitária: não instanciar");
+    }
+
+    /**
+     * Soma os elementos de {@code values} em paralelo.
+     *
+     * <p>O array é dividido em {@code threads} fatias, cada uma somada por uma thread própria. Se
+     * {@code threads} for maior que o tamanho do array, cria-se uma thread por elemento, para
+     * nenhuma thread ficar com fatia vazia. As fatias são equilibradas: seus tamanhos diferem em no
+     * máximo 1 elemento.
+     *
+     * <p>Falha rápida: a primeira falha de uma thread de trabalho sinaliza as demais, que abortam
+     * na próxima verificação; a exceção relançada é a da falha que aconteceu primeiro. Um total
+     * incompleto nunca é retornado.
+     *
+     * @param values  elementos a somar; não é modificado
+     * @param threads número de fatias (e de threads); deve ser {@code >= 1}
+     * @return a soma dos elementos, sem overflow de {@code int}
+     * @throws IllegalArgumentException se {@code values} for {@code null} ou {@code threads < 1}
+     * @throws IllegalStateException    se a thread chamadora for interrompida durante a espera
+     *                                  (a flag de interrupção é restaurada) ou se uma thread de
+     *                                  trabalho falhar (a causa é a primeira falha)
+     */
+    public static long parallelSum(int[] values, int threads) {
+        if (values == null) {
+            throw new IllegalArgumentException("values não pode ser null");
+        }
+        if (threads < 1) {
+            throw new IllegalArgumentException("threads deve ser >= 1, recebido: " + threads);
+        }
+        if (values.length == 0) {
+            return 0L;
+        }
+
+        int n = values.length;
+        int workerCount = Math.min(threads, n); // threads > n: sem fatias vazias
+
+        // Cada thread escreve apenas no seu índice; join() publica os valores (happens-before).
+        long[] partials = new long[workerCount];
+        // Primeira falha (por ordem de acontecimento). Também serve de sinal de aborto.
+        AtomicReference<Throwable> firstFailure = new AtomicReference<>();
+        Thread[] workers = new Thread[workerCount];
+
+        for (int w = 0; w < workerCount; w++) {
+            int from = sliceStart(w, n, workerCount);
+            int to = sliceStart(w + 1, n, workerCount);
+            int index = w;
+            Thread worker = new Thread(() -> {
+                try {
+                    partials[index] = sumRange(values, from, to, firstFailure);
+                } catch (Throwable t) {
+                    firstFailure.compareAndSet(null, t);
+                }
+            }, THREAD_NAME_PREFIX + w);
+            worker.setDaemon(true); // não impede a JVM de encerrar
+            workers[w] = worker;
+            try {
+                worker.start();
+            } catch (Throwable t) {
+                // ex.: OutOfMemoryError "unable to create native thread": aborta as já iniciadas
+                firstFailure.compareAndSet(null, t);
+                throw new IllegalStateException("não foi possível iniciar " + worker.getName(), t);
+            }
+        }
+
+        long total = 0L;
+        for (int w = 0; w < workerCount; w++) {
+            joinOrAbort(workers, w);
+            // Checa a falha de QUALQUER thread, não só da w: como as demais abortam ao ver o
+            // sinal, o join acima volta rápido e a falha é notada logo depois de acontecer.
+            Throwable failure = firstFailure.get();
+            if (failure != null) {
+                throw new IllegalStateException("soma paralela falhou", failure);
+            }
+            total += partials[w];
+        }
+        return total;
+    }
+
+    /** Início da fatia {@code w}; a fatia vai de {@code sliceStart(w)} até {@code sliceStart(w + 1)}. */
+    private static int sliceStart(int w, int length, int parts) {
+        return (int) ((long) w * length / parts); // long evita overflow na multiplicação
+    }
+
+    /**
+     * Soma {@code values[from, to)} em blocos de {@value #CANCEL_CHECK_INTERVAL}, verificando entre
+     * eles se outra thread falhou ou se esta foi interrompida.
+     *
+     * @throws CancellationException se a soma for abortada; o total parcial é descartado
+     */
+    private static long sumRange(int[] values, int from, int to, AtomicReference<Throwable> abortSignal) {
+        long sum = 0L;
+        int blockStart = from;
+        while (blockStart < to) {
+            if (abortSignal.get() != null) {
+                throw new CancellationException("abortada: outra thread falhou");
+            }
+            if (Thread.currentThread().isInterrupted()) {
+                throw new CancellationException("abortada: interrompida");
+            }
+            // long evita overflow de blockStart + intervalo perto de Integer.MAX_VALUE
+            int blockEnd = (int) Math.min((long) blockStart + CANCEL_CHECK_INTERVAL, to);
+            for (int i = blockStart; i < blockEnd; i++) {
+                sum += values[i];
+            }
+            blockStart = blockEnd;
+        }
+        return sum;
+    }
+
+    /**
+     * Espera a thread {@code w}. Se a chamadora for interrompida, interrompe as threads de trabalho
+     * (que abortam na próxima verificação), restaura a flag de interrupção e aborta a operação.
+     */
+    private static void joinOrAbort(Thread[] workers, int w) {
+        try {
+            workers[w].join();
+        } catch (InterruptedException e) {
+            for (Thread worker : workers) {
+                worker.interrupt();
+            }
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("soma paralela interrompida", e);
+        }
+    }
+}

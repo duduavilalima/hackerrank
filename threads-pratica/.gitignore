@@ -1,0 +1,6 @@
+# Build e IDE (o backend/ tem um .gitignore próprio, copiado do practice_bradesco)
+target/
+.idea/
+*.iml
+.vscode/
+.DS_Store

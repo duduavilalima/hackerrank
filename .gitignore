@@ -1,0 +1,36 @@
+# Regras gerais do repositório. backend/ e frontend/ têm .gitignore próprios,
+# que continuam valendo para o que é específico de cada projeto.
+
+# Build e dependências
+target/
+build/
+dist/
+out-tsc/
+node_modules/
+.angular/
+coverage/
+
+# IDEs e editores
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Claude Code (configurações locais/pessoais)
+.claude/settings.local.json
+
+# Logs e arquivos temporários
+*.log
+*.tmp
+.env
+.env.*
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
