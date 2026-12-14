@@ -16,19 +16,30 @@ package com.example.threadspratica.basico;
  */
 public class B02SafeBankAccount {
 
+    private long balance;
+
     public B02SafeBankAccount(long initialBalance) {
-        throw new UnsupportedOperationException("TODO: B02");
+        if (initialBalance < 0) throw new IllegalArgumentException("Initial Balance must be positive");
+        
+        this.balance = initialBalance;
     }
 
-    public void deposit(long amount) {
-        throw new UnsupportedOperationException("TODO: B02");
+    public synchronized  void deposit(long amount) {
+        if (amount <= 0) throw new IllegalArgumentException("Amount greater than zero");
+        
+        this.balance += amount;
     }
 
-    public boolean withdraw(long amount) {
-        throw new UnsupportedOperationException("TODO: B02");
+    public synchronized  boolean withdraw(long amount) {
+        if (amount <= 0) throw new IllegalArgumentException("Amount greater than zero");
+        if (amount > balance)
+            return false;
+
+        this.balance -= amount;
+        return true;
     }
 
-    public long balance() {
-        throw new UnsupportedOperationException("TODO: B02");
+    public synchronized  long balance() {
+        return this.balance;
     }
 }
