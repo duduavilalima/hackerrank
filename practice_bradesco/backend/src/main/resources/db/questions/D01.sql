@@ -1,0 +1,11 @@
+-- D01 — Segundo maior salário por departamento (SQL) · 10 min
+-- Enunciado: docs/hackerrank-pratica.md#d01--segundo-maior-salário-por-departamento-sql--10-min
+--
+-- Retorne department_id, name, salary dos funcionários com o SEGUNDO MAIOR SALÁRIO DISTINTO
+-- de cada departamento, ordenado por department_id, name.
+--   * Empates entram todos.
+--   * Departamento com um único salário distinto não aparece.
+--
+-- Tabela: employees(id, name, salary, department_id)
+-- Escreva uma única consulta SELECT abaixo (o ';' final é opcional).
+
