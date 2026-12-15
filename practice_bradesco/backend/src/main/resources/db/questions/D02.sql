@@ -1,0 +1,11 @@
+-- D02 — Clientes recorrentes (SQL: JOIN + HAVING) · 10 min
+-- Enunciado: docs/hackerrank-pratica.md#d02--clientes-recorrentes-sql-join--having--10-min
+--
+-- Liste id, name, qtd, total dos clientes com MAIS DE 3 pedidos em 2025
+-- (qtd e total consideram só os pedidos de 2025),
+-- ordenado por total decrescente e depois id.
+--
+-- Tabelas: customers(id, name), orders(id, customer_id, order_date, amount)
+-- Atenção: order_date é DATE no modo Oracle, ou seja, guarda também a hora.
+-- Escreva uma única consulta SELECT abaixo (o ';' final é opcional).
+

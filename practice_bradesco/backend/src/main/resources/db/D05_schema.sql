@@ -1,0 +1,18 @@
+-- D05 — Modelagem: matrículas · 15 min
+-- Enunciado: docs/hackerrank-pratica.md#d05--modelagem-matrículas--15-min
+--
+-- Escreva o DDL de alunos, cursos e matrículas (com nota e data), respeitando:
+--   * Um aluno não pode se matricular duas vezes no mesmo curso.
+--   * A nota vai de 0 a 10 e pode ser nula enquanto o curso estiver em andamento.
+--   * Apagar um curso com matrículas deve falhar.
+--
+-- Contrato usado pelo teste D05SchemaTest (nomes obrigatórios; tipos e demais colunas são seus):
+--   students(id, name)
+--   courses(id, name)
+--   enrollments(student_id, course_id, grade, enrolled_at)
+-- As colunas id precisam aceitar valores explícitos no INSERT.
+-- Separe os comandos com ';'.
+--
+-- Responda também em docs/respostas/D05.md: em que forma normal está o modelo e quando
+-- você desnormalizaria.
+
